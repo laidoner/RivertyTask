@@ -6,30 +6,38 @@ namespace CardValidation.Core.Services
 {
     public class CardValidationService : ICardValidationService
     {
-        private static bool IsVisa(string cardNumber) => Regex.Match(cardNumber, @"^4[0-9]{12}(?:[0-9]{3})?$").Success;
+        private static bool IsVisa(string cardNumber) => Regex.Match(cardNumber, @"^4[0-9]{12}(?:[0-9]{3}|[0-9]{6})?$").Success && CardValidationService.IsLuhnValid(cardNumber);
 
         private static bool IsMasterCard(string cardNumber) =>
-            Regex.Match(cardNumber, @"^(?:5[1-5][0-9]{2}|222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)[0-9]{12}$").Success;
+            Regex.Match(cardNumber, @"^(?:5[1-5][0-9]{2}|222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)[0-9]{12}$").Success && CardValidationService.IsLuhnValid(cardNumber);
 
-        private static bool IsAmericanExpress(string cardNumber) => Regex.Match(cardNumber, @"^3[47][0-9]{13}$").Success;
+        private static bool IsAmericanExpress(string cardNumber) => Regex.Match(cardNumber, @"^3[47][0-9]{13}$").Success && CardValidationService.IsLuhnValid(cardNumber);
 
 
-        public bool ValidateOwner(string owner) => Regex.Match(owner, @"^((?:[A-Za-z]+ ?){1,3})$").Success;     
+        public bool ValidateOwner(string owner) => Regex.Match(owner, @"^(?=.{1,21}$)(?:[A-Z]+ ?){1,3}$").Success;
 
-        public bool ValidateIssueDate(string issueDate)
+        public bool ValidateExpirationDate(string expDate)
         {
             var pattern = @"^(0[1-9]|1[0-2])\/?([0-9]{4}|[0-9]{2})$";
 
-            if (Regex.Match(issueDate, pattern).Success)
+            if (Regex.Match(expDate, pattern).Success)
             {
-                var dateValues = Regex.Split(issueDate, pattern).Where(t=>t != string.Empty).ToList();
+                var dateValues = Regex.Split(expDate, pattern).Where(t => t != string.Empty).ToList();
 
                 var month = int.Parse(dateValues[0]);
                 var year = int.Parse(dateValues[1]);
+                DateTime expDateTime;
 
-                var issueDateTime = new DateTime(year / 1000 > 0 ? year : 2000 + year, month, 1);
+                if (year < 100)
+                {
+                    expDateTime = new DateTime(2000 + year, month, 1);
+                }
+                else
+                {
+                    expDateTime = new DateTime(year, month, 1);
+                }
 
-                return DateTime.UtcNow < issueDateTime;
+                return DateTime.UtcNow < expDateTime;
             }
 
             return false;
@@ -39,6 +47,8 @@ namespace CardValidation.Core.Services
 
         public bool ValidateNumber(string cardNumber)
         {
+            if (cardNumber == null) { return false; }
+
             if (IsVisa(cardNumber)) { return true; }
 
             if (IsMasterCard(cardNumber)) { return true; }
@@ -61,5 +71,41 @@ namespace CardValidation.Core.Services
 
             throw new NotImplementedException();
         }
+
+        private static bool IsLuhnValid(string cardNumber)
+        {
+            var cardNumberWithoutSpacesAndLastDigit = cardNumber.Remove(cardNumber.Length - 1).Replace(" ", "");
+            var sum1 = 0;
+            var sum2 = 0;
+
+
+            for (int i = cardNumberWithoutSpacesAndLastDigit.Length - 1; i >= 0; i -= 2)
+            {
+                var doubledValue = int.Parse(cardNumberWithoutSpacesAndLastDigit[i].ToString()) * 2;
+                if (doubledValue > 9)
+                {
+                    doubledValue -= 9;
+                }
+
+                sum1 += doubledValue;
+
+            }
+
+            for (int i = cardNumberWithoutSpacesAndLastDigit.Length - 2; i >= 0; i -= 2)
+            {
+                sum2 += int.Parse(cardNumberWithoutSpacesAndLastDigit[i].ToString());
+            }
+
+            var total = sum1 + sum2;
+
+            var lastDigit = 10 - (total % 10);
+
+            if (lastDigit == 10)
+            {
+                lastDigit = 0;
+            }
+            return lastDigit == int.Parse(cardNumber.Last().ToString());
+        }
+
     }
 }

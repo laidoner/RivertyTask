@@ -32,7 +32,7 @@ namespace CardValidation.Infrustructure
                     if (card != null)
                     {
                         ValidateParameter(context, nameof(card.Owner), card.Owner, cardValidationService.ValidateOwner);
-                        ValidateParameter(context, nameof(card.Date), card.Date, cardValidationService.ValidateIssueDate);
+                        ValidateParameter(context, nameof(card.Date), card.Date, cardValidationService.ValidateExpirationDate);
                         ValidateParameter(context, nameof(card.Cvv), card.Cvv, cardValidationService.ValidateCvc);
                         ValidateParameter(context, nameof(card.Number), card.Number, cardValidationService.ValidateNumber);
                     }
